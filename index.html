@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ระบบจองคิวอัจฉริยะ - สำนักงานสรรพากรพื้นที่อุตรดิตถ์</title>
+  <!-- LINE LIFF SDK -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+  <!-- แปลงการ์ดใบจองคิวเป็นรูปภาพ PNG -->
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <style>
+    :root {
+      --primary: #1b4f72;
+      --primary-dark: #154360;
+      --accent: #117864;
+      --bg: #f4f7fa;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --disabled-bg: #e5e7eb;
+      --disabled-text: #9ca3af;
+      --danger: #b91c1c;
+      --danger-bg: #fef2f2;
+      --success-bg: #ecfdf5;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans Thai", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 40px;
+    }
+
+    .top-banner {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      padding: 18px 16px 22px;
+      text-align: center;
+    }
+
+    .top-banner h1 {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 700;
+    }
+
+    .top-banner p {
+      margin: 4px 0 0;
+      font-size: 0.85rem;
+      opacity: 0.92;
+    }
+
+    .container {
+      max-width: 680px;
+      margin: -12px auto 0;
+      padding: 0 12px;
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--card);
+      padding: 6px;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+      margin-bottom: 14px;
+    }
+
+    .mode-tab {
+      border: none;
+      background: transparent;
+      padding: 10px 8px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .mode-tab.active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+      border: 1px solid #eef2f7;
+    }
+
+    .section-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin: 0 0 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .badge-step {
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .req { color: var(--danger); font-weight: 700; }
+
+    .option-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+
+    @media (min-width: 520px) {
+      .option-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+      .option-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    .choice-btn {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 10px;
+      text-align: left;
+      font-size: 0.9rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .choice-btn:hover:not(:disabled) {
+      border-color: var(--primary);
+    }
+
+    .choice-btn.selected {
+      border-color: var(--primary);
+      background: #ebf5fb;
+      color: var(--primary-dark);
+      font-weight: 700;
+    }
+
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid #e5e7eb;
+      border-radius: 10px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      background: #fafafa;
+    }
+
+    .check-item input[type="checkbox"] {
+      margin-top: 3px;
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+
+    label.field-label {
+      display: block;
+      font-size: 0.88rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      margin-top: 10px;
+    }
+
+    input[type="text"],
+    input[type="tel"],
+    input[type="date"],
+    textarea,
+    select {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--text);
+    }
+
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    input:disabled, textarea:disabled, select:disabled {
+      background: var(--disabled-bg);
+      color: var(--disabled-text);
+      cursor: not-allowed;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    .slot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    @media (min-width: 520px) {
+      .slot-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    .slot-btn {
+      border: 1.5px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      background: #fff;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .slot-btn .slot-time {
+      display: block;
+      font-size: 0.86rem;
+      font-weight: 700;
+    }
+
+    .slot-btn .slot-meta {
+      display: block;
+      font-size: 0.76rem;
+      margin-top: 2px;
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    .slot-btn.selected {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .slot-btn.selected .slot-meta {
+      color: #e8f8f5;
+    }
+
+    /* ช่วงเวลาที่ผ่านไปแล้วหรือเต็ม จะเป็นสีเทาและกดไม่ได้ */
+    .slot-btn.disabled-slot,
+    .slot-btn:disabled {
+      background: var(--disabled-bg) !important;
+      border-color: #d1d5db !important;
+      color: var(--disabled-text) !important;
+      cursor: not-allowed !important;
+    }
+
+    .slot-btn.disabled-slot .slot-meta,
+    .slot-btn:disabled .slot-meta {
+      color: var(--disabled-text) !important;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 13px 16px;
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-top: 12px;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-dark);
+    }
+
+    .btn-primary:disabled {
+      background: var(--disabled-text);
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--primary);
+      background: #fff;
+      color: var(--primary);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .btn-danger {
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1.5px solid var(--danger);
+      background: var(--danger-bg);
+      color: var(--danger);
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .alert {
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      margin-top: 10px;
+    }
+
+    .alert-error {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+
+    .alert-info {
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+    }
+
+    .hidden { display: none !important; }
+
+    /* การ์ดใบจองคิวสำหรับแสดงผลและดาวน์โหลดเป็นรูปภาพ */
+    #ticketCaptureArea {
+      background: #ffffff;
+      border: 2px solid var(--primary);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+
+    .ticket-header {
+      background: linear-gradient(135deg, var(--primary), var(--accent));
+      color: #fff;
+      padding: 14px 16px;
+      text-align: center;
+    }
+
+    .ticket-code {
+      font-size: 1.35rem;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      margin-top: 4px;
+    }
+
+    .ticket-body {
+      padding: 14px 16px;
+      font-size: 0.88rem;
+    }
+
+    .ticket-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 6px 0;
+      border-bottom: 1px dashed #e5e7eb;
+    }
+
+    .ticket-row:last-child { border-bottom: none; }
+    .ticket-label { color: var(--muted); flex-shrink: 0; }
+    .ticket-val { font-weight: 600; text-align: right; word-break: break-word; }
+
+    .ticket-footer {
+      background: #f8fafc;
+      padding: 10px 16px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      text-align: center;
+      border-top: 1px solid #e5e7eb;
+    }
+
+    .booking-item {
+      border: 1.5px solid #e5e7eb;
+      border-radius: 12px;
+      padding: 12px;
+      margin-top: 10px;
+      background: #fcfcfd;
+    }
+
+    .booking-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.95rem;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="loadingOverlay" class="loading-overlay hidden">กำลังดำเนินการ...</div>
+
+  <header class="top-banner">
+    <h1>ระบบจองคิวอัจฉริยะ</h1>
+    <p>สำนักงานสรรพากรพื้นที่อุตรดิตถ์</p>
+  </header>
+
+  <main class="container">
+    <!-- แท็บสลับโหมด: จองคิว / เลื่อนหรือยกเลิกคิว -->
+    <div class="mode-tabs">
+      <button type="button" id="tabBook" class="mode-tab active" onclick="switchMode('book')">
+        จองคิวรับบริการ
+      </button>
+      <button type="button" id="tabManage" class="mode-tab" onclick="switchMode('manage')">
+        เลื่อน / ยกเลิกการจอง
+      </button>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- โหมดที่ 1: จองคิวรับบริการ -->
+    <!-- ================================================================ -->
+    <section id="bookSection">
+      <!-- 1. เลือกสถานะผู้รับบริการ -->
+      <div class="card">
+        <div class="section-title">
+          <span class="badge-step">1</span>
+          ท่านจะขอรับบริการในสถานะใด <span class="req">*</span>
+        </div>
+        <div class="option-grid cols-3" id="statusGrid">
+          <button type="button" class="choice-btn" data-status="ส่วนราชการ" onclick="selectUserStatus('ส่วนราชการ')">
+            1. ส่วนราชการ
+          </button>
+          <button type="button" class="choice-btn" data-status="เอกชนหรือนิติบุคคล" onclick="selectUserStatus('เอกชนหรือนิติบุคคล')">
+            2. เอกชนหรือนิติบุคคล
+          </button>
+          <button type="button" class="choice-btn" data-status="บุคคลธรรมดา" onclick="selectUserStatus('บุคคลธรรมดา')">
+            3. บุคคลธรรมดา
+          </button>
+        </div>
+        <div id="savedStatusHint" class="alert alert-info hidden"></div>
+      </div>
+
+      <!-- 2. เลือกส่วนงานและหมวดหมู่การรับบริการ -->
+      <div class="card">
+        <div class="section-title">
+          <span class="badge-step">2</span>
+          เลือกประเภทการรับบริการ (ส่วนงาน & หมวดหมู่) <span class="req">*</span>
+        </div>
+
+        <label class="field-label">เลือกส่วนงาน</label>
+        <div class="option-grid cols-2" id="divisionGrid">
+          <button type="button" class="choice-btn" data-div="ส่วนบริหารงานทั่วไป" onclick="selectDivision('ส่วนบริหารงานทั่วไป')">
+            ส่วนบริหารงานทั่วไป
+          </button>
+          <button type="button" class="choice-btn" data-div="ส่วนกรรมวิธีและคืนภาษี" onclick="selectDivision('ส่วนกรรมวิธีและคืนภาษี')">
+            ส่วนกรรมวิธีและคืนภาษี
+          </button>
+        </div>
+
+        <div id="categoryBox" class="hidden">
+          <label class="field-label">เลือกหมวดหมู่การรับบริการ</label>
+          <div class="option-grid" id="categoryList"></div>
+        </div>
+
+        <div id="topicBox" class="hidden">
+          <label class="field-label" id="topicLabel">เลือกเรื่องที่ต้องการติดต่อ</label>
+          <div id="topicOptionsContainer"></div>
+        </div>
+
+        <div id="customDetailBox" class="hidden">
+          <label class="field-label" for="customDetailInput">ระบุเรื่องที่ต้องการติดต่อ (โปรดระบุ) <span class="req">*</span></label>
+          <textarea id="customDetailInput" placeholder="กรอกรายละเอียดเรื่องที่ต้องการติดต่อ..."></textarea>
+        </div>
+      </div>
+
+      <!-- 3. เลือกวันที่และช่วงเวลา (ห้ามย้อนหลัง / เวลาที่ผ่านไปแล้วเป็นสีเทา) -->
+      <div class="card">
+        <div class="section-title">
+          <span class="badge-step">3</span>
+          เลือกวันที่และช่วงเวลานัดหมาย <span class="req">*</span>
+        </div>
+
+        <label class="field-label" for="bookingDateInput">วันที่ต้องการมาติดต่อ (เริ่มจากวันที่ปัจจุบัน)</label>
+        <input type="date" id="bookingDateInput" onchange="onBookingDateChange()" />
+        <div id="dateNotice" class="alert alert-info hidden"></div>
+
+        <label class="field-label">ช่วงเวลานัดหมายเจ้าหน้าที่ (ช่วงเวลาที่ผ่านไปแล้วหรือคิวเต็มจะเป็นสีเทา)</label>
+        <div class="slot-grid" id="slotGrid">
+          <div class="alert alert-info" style="grid-column: 1 / -1; margin: 0;">
+            กรุณาเลือกหมวดหมู่การรับบริการและวันที่ก่อนครับ
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. ข้อมูลหน่วยงานหรือบุคคลผู้ติดต่อ -->
+      <div class="card">
+        <div class="section-title">
+          <span class="badge-step">4</span>
+          รายละเอียดข้อมูลของหน่วยงานหรือบุคคลผู้ติดต่อ
+        </div>
+
+        <label class="field-label" for="orgNameInput">
+          ชื่อหน่วยงาน <span id="orgReqStar" class="req">*</span>
+        </label>
+        <input type="text" id="orgNameInput" placeholder="ระบุชื่อส่วนราชการ บริษัท หรือห้างหุ้นส่วน" />
+        <label class="check-item" style="margin-top: 8px;">
+          <input type="checkbox" id="isIndividualCheck" onchange="toggleIndividualMode()" />
+          <span>เป็นบุคคลธรรมดา (ไม่ต้องระบุชื่อหน่วยงาน / สามารถเว้นว่างได้)</span>
+        </label>
+
+        <label class="field-label" for="taxIdInput">เลขประจำตัวประชาชน / เลขประจำตัวผู้เสียภาษี (13 หลัก)</label>
+        <input type="text" id="taxIdInput" maxlength="13" inputmode="numeric" placeholder="กรอกเลข 13 หลัก (ถ้ามี)" />
+        <label class="check-item" style="margin-top: 8px;">
+          <input type="checkbox" id="unknownTaxCheck" onchange="toggleUnknownTaxId()" />
+          <span>ไม่ทราบ / ยังไม่มีเลขประจำตัวผู้เสียภาษี</span>
+        </label>
+
+        <label class="field-label" for="contactNameInput">ชื่อ – สกุล ผู้ติดต่อ <span class="req">*</span></label>
+        <input type="text" id="contactNameInput" placeholder="ระบุชื่อและนามสกุลผู้มาติดต่อ" />
+
+        <label class="field-label" for="phoneInput">เบอร์โทรศัพท์ <span class="req">*</span></label>
+        <input type="tel" id="phoneInput" placeholder="เช่น 0812345678" />
+
+        <label class="field-label" for="remarkInput">หมายเหตุ</label>
+        <textarea id="remarkInput" placeholder="ระบุรายละเอียดปัญหาการรับบริการเพิ่มเติมเพื่อให้เจ้าหน้าที่เข้าใจ (เว้นว่างได้)"></textarea>
+
+        <div id="formError" class="alert alert-error hidden"></div>
+
+        <button type="button" id="submitBookingBtn" class="btn-primary" onclick="submitBooking()">
+          ยืนยันการจองคิว
+        </button>
+      </div>
+
+      <!-- 5. ผลลัพธ์หลังยืนยันจองคิว + ปุ่มดาวน์โหลดรูปภาพ -->
+      <div id="ticketResultCard" class="card hidden">
+        <div class="section-title">ยืนยันการจองคิวเรียบร้อยแล้ว</div>
+        <p style="font-size: 0.88rem; color: var(--muted); margin: 0 0 8px;">
+          ระบบได้ส่งรายละเอียดการจองคิวไปยังห้องแชท LINE OA ของท่านแล้ว สามารถกดดาวน์โหลดเป็นรูปภาพเก็บไว้บนมือถือได้ทันที
+        </p>
+
+        <div id="ticketCaptureArea">
+          <div class="ticket-header">
+            <div style="font-size: 0.82rem; opacity: 0.9;">บัตรจองคิว • สำนักงานสรรพากรพื้นที่อุตรดิตถ์</div>
+            <div class="ticket-code" id="resBookingId">-</div>
+          </div>
+          <div class="ticket-body" id="ticketDetailBody"></div>
+          <div class="ticket-footer">
+            กรุณาแสดงบัตรคิวนี้ต่อเจ้าหน้าที่ตามวันและเวลาที่นัดหมาย
+          </div>
+        </div>
+
+        <button type="button" class="btn-primary" style="background: var(--accent);" onclick="downloadTicketAsImage()">
+          ดาวน์โหลดบัตรคิวเป็นรูปภาพ (.PNG)
+        </button>
+        <div id="downloadTip" class="alert alert-info hidden"></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <!-- โหมดที่ 2: เลื่อน / ยกเลิกการจอง -->
+    <!-- ================================================================ -->
+    <section id="manageSection" class="hidden">
+      <div class="card">
+        <div class="section-title">ค้นหารายการจองคิว</div>
+        <label class="field-label" for="searchQueryInput">กรอกรหัสการจองคิว หรือ เบอร์โทรศัพท์ที่ลงทะเบียน</label>
+        <div style="display: flex; gap: 8px;">
+          <input type="text" id="searchQueryInput" placeholder="เช่น UTD-20261211-001 หรือ 0812345678" />
+          <button type="button" class="btn-secondary" style="flex-shrink: 0;" onclick="searchBookings()">
+            ค้นหา
+          </button>
+        </div>
+        <div id="searchResultArea"></div>
+      </div>
+
+      <!-- หน้าต่างเลื่อนคิว -->
+      <div id="reschedulePanel" class="card hidden">
+        <div class="section-title">เลื่อนวันและเวลานัดหมาย</div>
+        <div id="rescheduleTargetInfo" class="alert alert-info"></div>
+
+        <label class="field-label" for="rescheduleDateInput">เลือกวันที่ใหม่ (เริ่มจากวันที่ปัจจุบัน)</label>
+        <input type="date" id="rescheduleDateInput" onchange="onRescheduleDateChange()" />
+
+        <label class="field-label">เลือกช่วงเวลาใหม่ที่ว่าง (เวลาที่ผ่านไปแล้วจะเป็นสีเทา)</label>
+        <div class="slot-grid" id="rescheduleSlotGrid"></div>
+
+        <div id="rescheduleError" class="alert alert-error hidden"></div>
+        <div class="booking-actions">
+          <button type="button" class="btn-primary" style="flex: 1;" onclick="confirmReschedule()">
+            ยืนยันการเลื่อนคิว
+          </button>
+          <button type="button" class="btn-secondary" onclick="closeReschedulePanel()">
+            ยกเลิกการเลื่อน
+          </button>
+        </div>
+      </div>
+
+      <div id="manageStatusResult" class="alert alert-info hidden"></div>
+    </section>
+  </main>
+
+  <script>
+    // =====================================================================
+    // ตั้งค่า LIFF ID และ URL ของ Google Apps Script Web App (/exec)
+    // =====================================================================
+    const LIFF_ID = 'PUT_YOUR_LIFF_ID_HERE';
+    const GAS_WEB_APP_URL = 'PUT_YOUR_GOOGLE_APPS_SCRIPT_WEB_APP_URL_HERE';
+
+    // ตัวแปรสถานะของหน้าเว็บ
+    const state = {
+      lineUserId: '',
+      todayStr: '',
+      categories: [],
+      userStatus: '',
+      divisionName: '',
+      selectedCategory: null,
+      selectedTopics: [],
+      bookingDate: '',
+      selectedSlot: '',
+      currentSlots: [],
+      managingBooking: null,
+      rescheduleDate: '',
+      rescheduleSlot: ''
+    };
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      initUrlMode();
+      restoreSavedStatus();
+      await initLiffSafe();
+      await loadInitialData();
+    });
+
+    function initUrlMode() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('mode') === 'manage') {
+        switchMode('manage');
+      }
+    }
+
+    function switchMode(mode) {
+      const isBook = mode === 'book';
+      document.getElementById('bookSection').classList.toggle('hidden', !isBook);
+      document.getElementById('manageSection').classList.toggle('hidden', isBook);
+      document.getElementById('tabBook').classList.toggle('active', isBook);
+      document.getElementById('tabManage').classList.toggle('active', !isBook);
+    }
+
+    async function initLiffSafe() {
+      if (!LIFF_ID || LIFF_ID.startsWith('PUT_') || typeof liff === 'undefined') return;
+      try {
+        await liff.init({ liffId: LIFF_ID });
+        if (liff.isLoggedIn()) {
+          const profile = await liff.getProfile();
+          state.lineUserId = profile.userId || '';
+        } else if (liff.isInClient()) {
+          liff.login();
+        }
+      } catch (err) {
+        console.warn('LIFF init warning:', err);
+      }
+    }
+
+    async function loadInitialData() {
+      if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.startsWith('PUT_')) {
+        // โหมดตัวอย่างเมื่อยังไม่ได้ใส่ URL ของ Apps Script
+        state.todayStr = getLocalTodayStr();
+        setupDatePickerMin();
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(`${GAS_WEB_APP_URL}?action=getInitData`);
+        const json = await res.json();
+        if (json.ok) {
+          state.todayStr = json.today || getLocalTodayStr();
+          state.categories = json.categories || [];
+          setupDatePickerMin();
+        }
+      } catch (err) {
+        showFormError('ไม่สามารถเชื่อมต่อข้อมูลตั้งต้นได้: ' + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function setupDatePickerMin() {
+      const dateInput = document.getElementById('bookingDateInput');
+      dateInput.min = state.todayStr;
+      dateInput.value = state.todayStr;
+      state.bookingDate = state.todayStr;
+
+      const resDateInput = document.getElementById('rescheduleDateInput');
+      resDateInput.min = state.todayStr;
+    }
+
+    // =====================================================================
+    // ขั้นตอนที่ 1: สถานะผู้รับบริการ (เก็บไว้ใช้กรอกข้อมูล)
+    // =====================================================================
+    function restoreSavedStatus() {
+      const saved = localStorage.getItem('utd_rd_user_status');
+      if (saved) {
+        selectUserStatus(saved, true);
+      }
+    }
+
+    function selectUserStatus(status, fromStorage = false) {
+      state.userStatus = status;
+      localStorage.setItem('utd_rd_user_status', status);
+
+      document.querySelectorAll('#statusGrid .choice-btn').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.status === status);
+      });
+
+      const hint = document.getElementById('savedStatusHint');
+      hint.textContent = `จัดเก็บสถานะ "${status}" ไว้สำหรับกรอกข้อมูลแล้ว${fromStorage ? ' (ดึงจากที่เคยเลือกไว้)' : ''}`;
+      hint.classList.remove('hidden');
+
+      // ปรับเงื่อนไขช่อง "ชื่อหน่วยงาน" ตามสถานะที่เลือก
+      const isIndividual = (status === 'บุคคลธรรมดา');
+      const indCheck = document.getElementById('isIndividualCheck');
+      indCheck.checked = isIndividual;
+      toggleIndividualMode();
+    }
+
+    function toggleIndividualMode() {
+      const isIndividual = document.getElementById('isIndividualCheck').checked;
+      const orgInput = document.getElementById('orgNameInput');
+      const orgStar = document.getElementById('orgReqStar');
+
+      orgStar.classList.toggle('hidden', isIndividual);
+      orgInput.placeholder = isIndividual
+        ? 'บุคคลธรรมดาสามารถเว้นว่างช่องชื่อหน่วยงานได้'
+        : 'ระบุชื่อส่วนราชการ บริษัท หรือห้างหุ้นส่วน';
+    }
+
+    function toggleUnknownTaxId() {
+      const isUnknown = document.getElementById('unknownTaxCheck').checked;
+      const taxInput = document.getElementById('taxIdInput');
+      taxInput.disabled = isUnknown;
+      if (isUnknown) taxInput.value = '';
+    }
+
+    // =====================================================================
+    // ขั้นตอนที่ 2: เลือกส่วนงาน หมวดหมู่ และหัวข้อบริการ
+    // =====================================================================
+    function selectDivision(divName) {
+      state.divisionName = divName;
+      state.selectedCategory = null;
+      state.selectedTopics = [];
+      state.selectedSlot = '';
+
+      document.querySelectorAll('#divisionGrid .choice-btn').forEach(btn => {
+        btn.classList.toggle('selected', btn.dataset.div === divName);
+      });
+
+      const filtered = state.categories.filter(c => c.divisionName === divName);
+      const catList = document.getElementById('categoryList');
+      catList.innerHTML = '';
+
+      filtered.forEach(cat => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'choice-btn';
+        btn.textContent = cat.categoryName;
+        btn.onclick = () => selectCategory(cat, btn);
+        catList.appendChild(btn);
+      });
+
+      document.getElementById('categoryBox').classList.remove('hidden');
+      document.getElementById('topicBox').classList.add('hidden');
+      document.getElementById('customDetailBox').classList.add('hidden');
+    }
+
+    function selectCategory(cat, clickedBtn) {
+      state.selectedCategory = cat;
+      state.selectedTopics = [];
+      state.selectedSlot = '';
+
+      document.querySelectorAll('#categoryList .choice-btn').forEach(b => b.classList.remove('selected'));
+      if (clickedBtn) clickedBtn.classList.add('selected');
+
+      const topicBox = document.getElementById('topicBox');
+      const topicContainer = document.getElementById('topicOptionsContainer');
+      const topicLabel = document.getElementById('topicLabel');
+      const customBox = document.getElementById('customDetailBox');
+
+      topicContainer.innerHTML = '';
+      document.getElementById('customDetailInput').value = '';
+
+      if (cat.topicOptions && cat.topicOptions.length > 0) {
+        topicLabel.innerHTML = cat.allowMultiSelect
+          ? 'เลือกเรื่องที่ต้องการติดต่อ (เลือกได้มากกว่า 1 ข้อ) <span class="req">*</span>'
+          : 'เลือกเรื่องที่ต้องการติดต่อ <span class="req">*</span>';
+
+        cat.topicOptions.forEach(opt => {
+          const item = document.createElement('label');
+          item.className = 'check-item';
+          const input = document.createElement('input');
+          input.type = cat.allowMultiSelect ? 'checkbox' : 'radio';
+          input.name = 'serviceTopicChoice';
+          input.value = opt;
+          input.onchange = () => {
+            if (cat.allowMultiSelect) {
+              state.selectedTopics = Array.from(
+                topicContainer.querySelectorAll('input[type="checkbox"]:checked')
+              ).map(el => el.value);
+            } else {
+              state.selectedTopics = [opt];
+            }
+          };
+          const span = document.createElement('span');
+          span.textContent = opt;
+          item.appendChild(input);
+          item.appendChild(span);
+          topicContainer.appendChild(item);
+        });
+        topicBox.classList.remove('hidden');
+      } else {
+        topicBox.classList.add('hidden');
+      }
+
+      customBox.classList.toggle('hidden', !cat.allowCustomText);
+
+      // ดึงตารางช่วงเวลาของหมวดนี้ตามวันที่ที่เลือกอยู่
+      refreshBookingSlots();
+    }
+
+    // =====================================================================
+    // ขั้นตอนที่ 3: วันที่และช่วงเวลา (เวลาที่ผ่านไปแล้วเป็นสีเทา)
+    // =====================================================================
+    function onBookingDateChange() {
+      const val = document.getElementById('bookingDateInput').value;
+      if (!val || val < state.todayStr) {
+        document.getElementById('bookingDateInput').value = state.todayStr;
+        state.bookingDate = state.todayStr;
+      } else {
+        state.bookingDate = val;
+      }
+      state.selectedSlot = '';
+      refreshBookingSlots();
+    }
+
+    async function refreshBookingSlots() {
+      const slotGrid = document.getElementById('slotGrid');
+      const notice = document.getElementById('dateNotice');
+      notice.classList.add('hidden');
+
+      if (!state.selectedCategory || !state.bookingDate) {
+        slotGrid.innerHTML = '<div class="alert alert-info" style="grid-column: 1 / -1; margin: 0;">กรุณาเลือกหมวดหมู่การรับบริการและวันที่ก่อนครับ</div>';
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const url = `${GAS_WEB_APP_URL}?action=getAvailability&categoryName=${encodeURIComponent(state.selectedCategory.categoryName)}&date=${encodeURIComponent(state.bookingDate)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+
+        if (!json.ok) {
+          slotGrid.innerHTML = `<div class="alert alert-error" style="grid-column: 1 / -1;">${escapeHtml(json.message)}</div>`;
+          return;
+        }
+
+        const data = json.data;
+        if (data.isBlockedDate) {
+          notice.textContent = data.reason || 'วันที่เลือกไม่สามารถจองคิวได้';
+          notice.classList.remove('hidden');
+        }
+
+        renderSlotButtons(slotGrid, data.slots, slotLabel => {
+          state.selectedSlot = slotLabel;
+        });
+      } catch (err) {
+        slotGrid.innerHTML = `<div class="alert alert-error" style="grid-column: 1 / -1;">โหลดช่วงเวลาไม่สำเร็จ: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function renderSlotButtons(container, slots, onPick) {
+      container.innerHTML = '';
+      (slots || []).forEach(slot => {
+        const isDisabled = !slot.selectable || slot.isPastTime || slot.remaining <= 0;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'slot-btn' + (isDisabled ? ' disabled-slot' : '');
+        btn.disabled = isDisabled;
+
+        let metaText = `ว่าง ${slot.remaining}/${slot.quota} คิว`;
+        if (slot.isPastTime) {
+          metaText = 'เลยเวลาแล้ว';
+        } else if (slot.quota <= 0 || slot.remaining <= 0) {
+          metaText = 'คิวเต็ม / ไม่เปิดรับ';
+        }
+
+        btn.innerHTML = `<span class="slot-time">${escapeHtml(slot.label)}</span><span class="slot-meta">${escapeHtml(metaText)}</span>`;
+
+        if (!isDisabled) {
+          btn.onclick = () => {
+            container.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            onPick(slot.label);
+          };
+        }
+        container.appendChild(btn);
+      });
+    }
+
+    // =====================================================================
+    // ยืนยันการจองคิว + แสดงบัตรคิว + ดาวน์โหลดรูปภาพ
+    // =====================================================================
+    async function submitBooking() {
+      hideFormError();
+
+      const orgName = document.getElementById('orgNameInput').value.trim();
+      const isIndividual = document.getElementById('isIndividualCheck').checked;
+      const taxId = document.getElementById('taxIdInput').value.trim();
+      const unknownTax = document.getElementById('unknownTaxCheck').checked;
+      const contactName = document.getElementById('contactNameInput').value.trim();
+      const phone = document.getElementById('phoneInput').value.trim();
+      const remark = document.getElementById('remarkInput').value.trim();
+      const customDetail = document.getElementById('customDetailInput').value.trim();
+
+      if (!state.userStatus) return showFormError('กรุณาเลือกสถานะผู้ขอรับบริการ');
+      if (!state.divisionName || !state.selectedCategory) return showFormError('กรุณาเลือกส่วนงานและหมวดหมู่การรับบริการ');
+
+      if (state.selectedCategory.topicOptions.length > 0 && state.selectedTopics.length === 0) {
+        return showFormError('กรุณาเลือกเรื่องที่ต้องการติดต่ออย่างน้อย 1 ข้อ');
+      }
+      if (state.selectedCategory.allowCustomText && !customDetail) {
+        return showFormError('กรุณาระบุรายละเอียดเรื่องที่ต้องการติดต่อ');
+      }
+      if (!state.bookingDate || !state.selectedSlot) {
+        return showFormError('กรุณาเลือกวันที่และช่วงเวลานัดหมายที่ว่าง');
+      }
+
+      // ถ้าไม่ได้ติ๊กเป็นบุคคลธรรมดา และสถานะเป็นส่วนราชการหรือเอกชน/นิติบุคคล ให้บังคับชื่อหน่วยงาน
+      if (!isIndividual && (state.userStatus === 'ส่วนราชการ' || state.userStatus === 'เอกชนหรือนิติบุคคล') && !orgName) {
+        return showFormError('กรุณาระบุชื่อหน่วยงาน หรือติ๊ก "เป็นบุคคลธรรมดา" หากไม่ต้องการระบุ');
+      }
+
+      if (!unknownTax && !taxId) {
+        return showFormError('กรุณากรอกเลขประจำตัวประชาชน/เลขผู้เสียภาษี 13 หลัก หรือติ๊ก "ไม่ทราบ/ยังไม่มีเลขประจำตัวผู้เสียภาษี"');
+      }
+      if (!unknownTax && !/^\d{13}$/.test(taxId)) {
+        return showFormError('กรุณากรอกเลขประจำตัวประชาชน/เลขผู้เสียภาษีเป็นตัวเลข 13 หลัก');
+      }
+      if (!contactName) return showFormError('กรุณาระบุชื่อ – สกุล ผู้ติดต่อ');
+      if (!phone) return showFormError('กรุณาระบุเบอร์โทรศัพท์');
+
+      const payload = {
+        action: 'createBooking',
+        lineUserId: state.lineUserId,
+        userStatus: isIndividual ? 'บุคคลธรรมดา' : state.userStatus,
+        divisionName: state.divisionName,
+        categoryName: state.selectedCategory.categoryName,
+        selectedTopics: state.selectedTopics,
+        customDetail: customDetail,
+        bookingDate: state.bookingDate,
+        timeSlot: state.selectedSlot,
+        orgName: orgName,
+        taxOrIdNo: unknownTax ? '' : taxId,
+        unknownTaxId: unknownTax,
+        contactName: contactName,
+        phoneNumber: phone,
+        remark: remark
+      };
+
+      setLoading(true);
+      document.getElementById('submitBookingBtn').disabled = true;
+
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        });
+        const json = await res.json();
+
+        if (!json.ok) {
+          showFormError(json.message || 'ไม่สามารถทำรายการจองคิวได้');
+          await refreshBookingSlots();
+          return;
+        }
+
+        renderTicketResult(json.booking);
+        await refreshBookingSlots();
+      } catch (err) {
+        showFormError('เกิดข้อผิดพลาดในการส่งข้อมูล: ' + err.message);
+      } finally {
+        setLoading(false);
+        document.getElementById('submitBookingBtn').disabled = false;
+      }
+    }
+
+    function renderTicketResult(b) {
+      document.getElementById('resBookingId').textContent = b.bookingId;
+      const rows = [
+        ['วันที่นัดหมาย', b.bookingDate],
+        ['ช่วงเวลา', b.timeSlot],
+        ['สถานะผู้ติดต่อ', b.userStatus],
+        ['ส่วนงาน', b.divisionName],
+        ['หมวดบริการ', b.categoryName],
+        ['เรื่อง/รายละเอียด', b.selectedTopics || b.customDetail || '-'],
+        ['ชื่อหน่วยงาน', b.orgName || '-'],
+        ['ผู้ติดต่อ', `${b.contactName} (${b.phoneNumber})`],
+        ['หมายเหตุ', b.remark || '-']
+      ];
+
+      document.getElementById('ticketDetailBody').innerHTML = rows.map(([k, v]) => `
+        <div class="ticket-row">
+          <span class="ticket-label">${escapeHtml(k)}</span>
+          <span class="ticket-val">${escapeHtml(v)}</span>
+        </div>
+      `).join('');
+
+      const card = document.getElementById('ticketResultCard');
+      card.classList.remove('hidden');
+      card.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    async function downloadTicketAsImage() {
+      const target = document.getElementById('ticketCaptureArea');
+      const tip = document.getElementById('downloadTip');
+      setLoading(true);
+
+      try {
+        const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff' });
+        const dataUrl = canvas.toDataURL('image/png');
+        const bookingCode = document.getElementById('resBookingId').textContent || 'queue-ticket';
+
+        const link = document.createElement('a');
+        link.download = `${bookingCode}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        tip.textContent = 'หากเบราว์เซอร์ใน LINE ไม่ดาวน์โหลดอัตโนมัติ สามารถเปิดในเบราว์เซอร์ภายนอกหรือแคปหน้าจอบัตรคิวเก็บไว้ได้ครับ';
+        tip.classList.remove('hidden');
+      } catch (err) {
+        tip.textContent = 'ไม่สามารถสร้างรูปภาพอัตโนมัติได้ กรุณาแคปหน้าจอบัตรคิวเก็บไว้ครับ';
+        tip.classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // =====================================================================
+    // โหมดที่ 2: ค้นหา / เลื่อนคิว / ยกเลิกคิว
+    // =====================================================================
+    async function searchBookings() {
+      const q = document.getElementById('searchQueryInput').value.trim();
+      const area = document.getElementById('searchResultArea');
+      closeReschedulePanel();
+      document.getElementById('manageStatusResult').classList.add('hidden');
+
+      if (!q) {
+        area.innerHTML = '<div class="alert alert-error">กรุณากรอกรหัสการจองคิวหรือเบอร์โทรศัพท์</div>';
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(`${GAS_WEB_APP_URL}?action=searchBookings&query=${encodeURIComponent(q)}`);
+        const json = await res.json();
+
+        if (!json.ok) {
+          area.innerHTML = `<div class="alert alert-error">${escapeHtml(json.message)}</div>`;
+          return;
+        }
+
+        const list = json.bookings || [];
+        if (list.length === 0) {
+          area.innerHTML = '<div class="alert alert-info">ไม่พบรายการจองคิวที่พร้อมเลื่อนหรือยกเลิกตามข้อมูลที่ค้นหา</div>';
+          return;
+        }
+
+        area.innerHTML = list.map(item => `
+          <div class="booking-item">
+            <div><strong>รหัสคิว:</strong> ${escapeHtml(item.bookingId)}</div>
+            <div><strong>หมวดบริการ:</strong> ${escapeHtml(item.categoryName)}</div>
+            <div><strong>วัน – เวลาเดิม:</strong> ${escapeHtml(item.bookingDate)} | ${escapeHtml(item.timeSlot)}</div>
+            <div><strong>ผู้ติดต่อ:</strong> ${escapeHtml(item.contactName)} (${escapeHtml(item.phoneNumber)})</div>
+            <div class="booking-actions">
+              <button type="button" class="btn-secondary" onclick='openReschedule(${JSON.stringify(item)})'>
+                เลื่อนคิว
+              </button>
+              <button type="button" class="btn-danger" onclick="confirmCancel('${escapeHtml(item.bookingId)}')">
+                ยกเลิกคิว
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        area.innerHTML = `<div class="alert alert-error">ค้นหาไม่สำเร็จ: ${escapeHtml(err.message)}</div>`;
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function openReschedule(item) {
+      state.managingBooking = item;
+      state.rescheduleDate = state.todayStr || getLocalTodayStr();
+      state.rescheduleSlot = '';
+
+      const panel = document.getElementById('reschedulePanel');
+      panel.classList.remove('hidden');
+      document.getElementById('rescheduleError').classList.add('hidden');
+
+      document.getElementById('rescheduleTargetInfo').innerHTML =
+        `กำลังเลื่อนคิวรหัส <strong>${escapeHtml(item.bookingId)}</strong> (${escapeHtml(item.categoryName)})<br>วัน-เวลาเดิม: ${escapeHtml(item.bookingDate)} (${escapeHtml(item.timeSlot)})`;
+
+      const dInput = document.getElementById('rescheduleDateInput');
+      dInput.min = state.todayStr || getLocalTodayStr();
+      dInput.value = state.rescheduleDate;
+
+      refreshRescheduleSlots();
+      panel.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function closeReschedulePanel() {
+      state.managingBooking = null;
+      state.rescheduleSlot = '';
+      document.getElementById('reschedulePanel').classList.add('hidden');
+    }
+
+    function onRescheduleDateChange() {
+      const minD = state.todayStr || getLocalTodayStr();
+      const val = document.getElementById('rescheduleDateInput').value;
+      state.rescheduleDate = (!val || val < minD) ? minD : val;
+      document.getElementById('rescheduleDateInput').value = state.rescheduleDate;
+      state.rescheduleSlot = '';
+      refreshRescheduleSlots();
+    }
+
+    async function refreshRescheduleSlots() {
+      if (!state.managingBooking) return;
+      const grid = document.getElementById('rescheduleSlotGrid');
+      setLoading(true);
+      try {
+        const url = `${GAS_WEB_APP_URL}?action=getAvailability&categoryName=${encodeURIComponent(state.managingBooking.categoryName)}&date=${encodeURIComponent(state.rescheduleDate)}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json.ok) {
+          renderSlotButtons(grid, json.data.slots, label => {
+            state.rescheduleSlot = label;
+          });
+        }
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function confirmReschedule() {
+      const errBox = document.getElementById('rescheduleError');
+      errBox.classList.add('hidden');
+
+      if (!state.managingBooking || !state.rescheduleDate || !state.rescheduleSlot) {
+        errBox.textContent = 'กรุณาเลือกวันที่และช่วงเวลาใหม่ที่ว่าง';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      setLoading(true);
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'rescheduleBooking',
+            bookingId: state.managingBooking.bookingId,
+            newDate: state.rescheduleDate,
+            newTimeSlot: state.rescheduleSlot
+          })
+        });
+        const json = await res.json();
+        if (!json.ok) {
+          errBox.textContent = json.message || 'เลื่อนคิวไม่สำเร็จ';
+          errBox.classList.remove('hidden');
+          return;
+        }
+
+        const statusBox = document.getElementById('manageStatusResult');
+        statusBox.textContent = `เลื่อนคิวรหัส ${json.booking.bookingId} เป็นวันที่ ${json.booking.bookingDate} เวลา ${json.booking.timeSlot} เรียบร้อยแล้ว และส่งแจ้งเตือนไปยังห้องแชท LINE OA และกลุ่มงานที่เกี่ยวข้องแล้วครับ`;
+        statusBox.classList.remove('hidden');
+        closeReschedulePanel();
+        await searchBookings();
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function confirmCancel(bookingId) {
+      if (!confirm(`ยืนยันการยกเลิกการจองคิวรหัส ${bookingId} ใช่หรือไม่?`)) return;
+
+      setLoading(true);
+      try {
+        const res = await fetch(GAS_WEB_APP_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            action: 'cancelBooking',
+            bookingId: bookingId
+          })
+        });
+        const json = await res.json();
+        const statusBox = document.getElementById('manageStatusResult');
+        if (!json.ok) {
+          statusBox.className = 'alert alert-error';
+          statusBox.textContent = json.message || 'ยกเลิกคิวไม่สำเร็จ';
+        } else {
+          statusBox.className = 'alert alert-info';
+          statusBox.textContent = `ยกเลิกคิวรหัส ${bookingId} และคืนโควตาเรียบร้อยแล้ว พร้อมแจ้งเตือนกลับไปยังห้องแชท LINE OA และกลุ่มงานที่เกี่ยวข้องแล้วครับ`;
+          closeReschedulePanel();
+          await searchBookings();
+        }
+        statusBox.classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    // =====================================================================
+    // ตัวช่วยทั่วไป
+    // =====================================================================
+    function getLocalTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function setLoading(show) {
+      document.getElementById('loadingOverlay').classList.toggle('hidden', !show);
+    }
+
+    function showFormError(msg) {
+      const el = document.getElementById('formError');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    function hideFormError() {
+      document.getElementById('formError').classList.add('hidden');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
