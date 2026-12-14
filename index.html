@@ -165,7 +165,8 @@
       background: #fafafa;
     }
 
-    .check-item input[type="checkbox"] {
+    .check-item input[type="checkbox"],
+    .check-item input[type="radio"] {
       margin-top: 3px;
       width: 17px;
       height: 17px;
@@ -567,11 +568,16 @@
           </div>
         </div>
 
-<button type="button" class="btn-primary" style="background: var(--accent);" onclick="downloadTicketAsImage()">
-  ดาวน์โหลดบัตรคิวเป็นรูปภาพ (.PNG)
-</button>
-<img id="ticketPreviewImg" class="hidden" style="width:100%; border-radius:12px; margin-top:10px; border:1px solid #d1d5db;" alt="รูปบัตรคิว" />
-<div id="downloadTip" class="alert alert-info hidden"></div>
+        <button type="button" class="btn-primary" style="background: var(--accent);" onclick="downloadTicketAsImage()">
+          ดาวน์โหลดบัตรคิวเป็นรูปภาพ (.PNG)
+        </button>
+        <img id="ticketPreviewImg" class="hidden" style="width:100%; border-radius:12px; margin-top:10px; border:1px solid #d1d5db;" alt="รูปบัตรคิว" />
+        <div id="downloadTip" class="alert alert-info hidden"></div>
+
+        <button type="button" class="btn-secondary" style="width:100%; margin-top:10px;" onclick="closeLiffOrReset(0)">
+          ปิดหน้าต่าง / เสร็จสิ้น
+        </button>
+      </div>
     </section>
 
     <!-- ================================================================ -->
@@ -679,7 +685,6 @@
 
     async function loadInitialData() {
       if (!GAS_WEB_APP_URL || GAS_WEB_APP_URL.startsWith('PUT_')) {
-        // โหมดตัวอย่างเมื่อยังไม่ได้ใส่ URL ของ Apps Script
         state.todayStr = getLocalTodayStr();
         setupDatePickerMin();
         return;
@@ -733,7 +738,6 @@
       hint.textContent = `จัดเก็บสถานะ "${status}" ไว้สำหรับกรอกข้อมูลแล้ว${fromStorage ? ' (ดึงจากที่เคยเลือกไว้)' : ''}`;
       hint.classList.remove('hidden');
 
-      // ปรับเงื่อนไขช่อง "ชื่อหน่วยงาน" ตามสถานะที่เลือก
       const isIndividual = (status === 'บุคคลธรรมดา');
       const indCheck = document.getElementById('isIndividualCheck');
       indCheck.checked = isIndividual;
@@ -838,8 +842,6 @@
       }
 
       customBox.classList.toggle('hidden', !cat.allowCustomText);
-
-      // ดึงตารางช่วงเวลาของหมวดนี้ตามวันที่ที่เลือกอยู่
       refreshBookingSlots();
     }
 
@@ -925,7 +927,7 @@
     }
 
     // =====================================================================
-    // ยืนยันการจองคิว + แสดงบัตรคิว + ดาวน์โหลดรูปภาพ
+    // ยืนยันการจองคิว + แสดงบัตรคิว + ส่งข้อความผ่าน LIFF + ดาวน์โหลดรูป
     // =====================================================================
     async function submitBooking() {
       hideFormError();
@@ -952,7 +954,6 @@
         return showFormError('กรุณาเลือกวันที่และช่วงเวลานัดหมายที่ว่าง');
       }
 
-      // ถ้าไม่ได้ติ๊กเป็นบุคคลธรรมดา และสถานะเป็นส่วนราชการหรือเอกชน/นิติบุคคล ให้บังคับชื่อหน่วยงาน
       if (!isIndividual && (state.userStatus === 'ส่วนราชการ' || state.userStatus === 'เอกชนหรือนิติบุคคล') && !orgName) {
         return showFormError('กรุณาระบุชื่อหน่วยงาน หรือติ๊ก "เป็นบุคคลธรรมดา" หากไม่ต้องการระบุ');
       }
@@ -1002,6 +1003,8 @@
         }
 
         renderTicketResult(json.booking);
+        await sendBookingMessageViaLiff(json.booking);
+        resetBookingFormKeepTicket();
         await refreshBookingSlots();
       } catch (err) {
         showFormError('เกิดข้อผิดพลาดในการส่งข้อมูล: ' + err.message);
@@ -1011,44 +1014,71 @@
       }
     }
 
-async function sendBookingMessageViaLiff(b) {
-  if (typeof liff === 'undefined' || !liff.isInClient()) {
-    return;
-  }
-
-  const detailText = b.selectedTopics || b.customDetail || '-';
-  const lines = [
-    'ยืนยันการจองคิวสำเร็จ',
-    'สำนักงานสรรพากรพื้นที่อุตรดิตถ์',
-    `รหัสคิว: ${b.bookingId}`,
-    `วันที่นัด: ${b.bookingDate}`,
-    `ช่วงเวลา: ${b.timeSlot}`,
-    `ส่วนงาน: ${b.divisionName}`,
-    `หมวดบริการ: ${b.categoryName}`,
-    `เรื่อง/รายละเอียด: ${detailText}`,
-    `ผู้ติดต่อ: ${b.contactName} (${b.phoneNumber})`,
-    b.orgName ? `หน่วยงาน: ${b.orgName}` : null,
-    b.remark ? `หมายเหตุ: ${b.remark}` : null
-  ].filter(Boolean);
-
-  try {
-    await liff.sendMessages([
-      {
-        type: 'text',
-        text: lines.join('\n')
+    async function sendLiffText(lines) {
+      if (typeof liff === 'undefined' || !liff.isInClient()) return;
+      try {
+        await liff.sendMessages([
+          {
+            type: 'text',
+            text: lines.filter(Boolean).join('\n')
+          }
+        ]);
+      } catch (err) {
+        console.warn('liff.sendMessages warning:', err);
       }
-    ]);
-  } catch (err) {
-    console.warn('liff.sendMessages error:', err);
-  }
-}
+    }
 
-// 2. เรียกใช้ในฟังก์ชัน submitBooking() ตอนที่ json.ok เป็น true
-renderTicketResult(json.booking);
-await sendBookingMessageViaLiff(json.booking);
+    async function sendBookingMessageViaLiff(b) {
+      const detailText = b.selectedTopics || b.customDetail || '-';
+      await sendLiffText([
+        'ยืนยันการจองคิวสำเร็จ',
+        'สำนักงานสรรพากรพื้นที่อุตรดิตถ์',
+        `รหัสคิว: ${b.bookingId}`,
+        `วันที่นัด: ${b.bookingDate}`,
+        `ช่วงเวลา: ${b.timeSlot}`,
+        `ส่วนงาน: ${b.divisionName}`,
+        `หมวดบริการ: ${b.categoryName}`,
+        `เรื่อง/รายละเอียด: ${detailText}`,
+        `ผู้ติดต่อ: ${b.contactName} (${b.phoneNumber})`,
+        b.orgName ? `หน่วยงาน: ${b.orgName}` : null,
+        b.remark ? `หมายเหตุ: ${b.remark}` : null
+      ]);
+    }
+
+    function resetBookingFormKeepTicket() {
+      state.divisionName = '';
+      state.selectedCategory = null;
+      state.selectedTopics = [];
+      state.selectedSlot = '';
+
+      document.querySelectorAll('#divisionGrid .choice-btn, #categoryList .choice-btn, #slotGrid .slot-btn')
+        .forEach(btn => btn.classList.remove('selected'));
+
+      document.getElementById('categoryBox').classList.add('hidden');
+      document.getElementById('topicBox').classList.add('hidden');
+      document.getElementById('topicOptionsContainer').innerHTML = '';
+      document.getElementById('customDetailBox').classList.add('hidden');
+
+      document.getElementById('orgNameInput').value = '';
+      document.getElementById('taxIdInput').value = '';
+      document.getElementById('unknownTaxCheck').checked = false;
+      document.getElementById('taxIdInput').disabled = false;
+      document.getElementById('contactNameInput').value = '';
+      document.getElementById('phoneInput').value = '';
+      document.getElementById('remarkInput').value = '';
+      document.getElementById('customDetailInput').value = '';
+      hideFormError();
+    }
 
     function renderTicketResult(b) {
       document.getElementById('resBookingId').textContent = b.bookingId;
+      const previewImg = document.getElementById('ticketPreviewImg');
+      if (previewImg) {
+        previewImg.src = '';
+        previewImg.classList.add('hidden');
+      }
+      document.getElementById('downloadTip').classList.add('hidden');
+
       const rows = [
         ['วันที่นัดหมาย', b.bookingDate],
         ['ช่วงเวลา', b.timeSlot],
@@ -1073,39 +1103,38 @@ await sendBookingMessageViaLiff(json.booking);
       card.scrollIntoView({ behavior: 'smooth' });
     }
 
-   // วางฟังก์ชันนี้ทับ downloadTicketAsImage() เดิมใน <script> ของ index.html
-async function downloadTicketAsImage() {
-  const target = document.getElementById('ticketCaptureArea');
-  const tip = document.getElementById('downloadTip');
-  const previewImg = document.getElementById('ticketPreviewImg');
-  setLoading(true);
+    async function downloadTicketAsImage() {
+      const target = document.getElementById('ticketCaptureArea');
+      const tip = document.getElementById('downloadTip');
+      const previewImg = document.getElementById('ticketPreviewImg');
+      setLoading(true);
 
-  try {
-    const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff' });
-    const dataUrl = canvas.toDataURL('image/png');
-    const bookingCode = document.getElementById('resBookingId').textContent || 'queue-ticket';
+      try {
+        const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff' });
+        const dataUrl = canvas.toDataURL('image/png');
+        const bookingCode = document.getElementById('resBookingId').textContent || 'queue-ticket';
 
-    if (previewImg) {
-      previewImg.src = dataUrl;
-      previewImg.classList.remove('hidden');
+        if (previewImg) {
+          previewImg.src = dataUrl;
+          previewImg.classList.remove('hidden');
+        }
+
+        const link = document.createElement('a');
+        link.download = `${bookingCode}.png`;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        tip.textContent = 'สร้างรูปบัตรคิวแล้วครับ หากปุ่มดาวน์โหลดไม่ทำงานในแอป LINE สามารถ "กดค้างที่รูปบัตรคิวด้านล่าง" แล้วเลือกบันทึกรูปภาพลงเครื่องได้ทันที';
+        tip.classList.remove('hidden');
+      } catch (err) {
+        tip.textContent = 'ไม่สามารถสร้างรูปภาพอัตโนมัติได้ กรุณาแคปหน้าจอบัตรคิวเก็บไว้ครับ';
+        tip.classList.remove('hidden');
+      } finally {
+        setLoading(false);
+      }
     }
-
-    const link = document.createElement('a');
-    link.download = `${bookingCode}.png`;
-    link.href = dataUrl;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    tip.textContent = 'สร้างรูปบัตรคิวแล้วครับ หากปุ่มดาวน์โหลดไม่ทำงานในแอป LINE สามารถ "กดค้างที่รูปบัตรคิวด้านล่าง" แล้วเลือกบันทึกรูปภาพลงเครื่องได้ทันที';
-    tip.classList.remove('hidden');
-  } catch (err) {
-    tip.textContent = 'ไม่สามารถสร้างรูปภาพอัตโนมัติได้ กรุณาแคปหน้าจอบัตรคิวเก็บไว้ครับ';
-    tip.classList.remove('hidden');
-  } finally {
-    setLoading(false);
-  }
-}
 
     // =====================================================================
     // โหมดที่ 2: ค้นหา / เลื่อนคิว / ยกเลิกคิว
@@ -1197,17 +1226,36 @@ async function downloadTicketAsImage() {
 
     async function refreshRescheduleSlots() {
       if (!state.managingBooking) return;
+
       const grid = document.getElementById('rescheduleSlotGrid');
+      const errBox = document.getElementById('rescheduleError');
+      if (errBox) errBox.classList.add('hidden');
+
       setLoading(true);
       try {
-        const url = `${GAS_WEB_APP_URL}?action=getAvailability&categoryName=${encodeURIComponent(state.managingBooking.categoryName)}&date=${encodeURIComponent(state.rescheduleDate)}`;
+        const categoryName = state.managingBooking.categoryName;
+        const dateStr = state.rescheduleDate || state.todayStr || getLocalTodayStr();
+        const url = `${GAS_WEB_APP_URL}?action=getAvailability&categoryName=${encodeURIComponent(categoryName)}&date=${encodeURIComponent(dateStr)}`;
+
         const res = await fetch(url);
         const json = await res.json();
-        if (json.ok) {
-          renderSlotButtons(grid, json.data.slots, label => {
-            state.rescheduleSlot = label;
-          });
+
+        if (!json.ok) {
+          grid.innerHTML = `<div class="alert alert-error" style="grid-column: 1 / -1;">${escapeHtml(json.message || 'โหลดช่วงเวลาไม่สำเร็จ')}</div>`;
+          return;
         }
+
+        const data = json.data || {};
+        if (data.isBlockedDate && data.reason && errBox) {
+          errBox.textContent = data.reason;
+          errBox.classList.remove('hidden');
+        }
+
+        renderSlotButtons(grid, data.slots, label => {
+          state.rescheduleSlot = label;
+        });
+      } catch (err) {
+        grid.innerHTML = `<div class="alert alert-error" style="grid-column: 1 / -1;">เกิดข้อผิดพลาดในการโหลดช่วงเวลา: ${escapeHtml(err.message)}</div>`;
       } finally {
         setLoading(false);
       }
@@ -1242,8 +1290,16 @@ async function downloadTicketAsImage() {
           return;
         }
 
+        await sendLiffText([
+          'ยืนยันการเลื่อนคิวสำเร็จ',
+          'สำนักงานสรรพากรพื้นที่อุตรดิตถ์',
+          `รหัสคิว: ${json.booking.bookingId}`,
+          `หมวดบริการ: ${json.booking.categoryName}`,
+          `วัน – เวลาใหม่: ${json.booking.bookingDate} (${json.booking.timeSlot})`
+        ]);
+
         const statusBox = document.getElementById('manageStatusResult');
-        statusBox.textContent = `เลื่อนคิวรหัส ${json.booking.bookingId} เป็นวันที่ ${json.booking.bookingDate} เวลา ${json.booking.timeSlot} เรียบร้อยแล้ว และส่งแจ้งเตือนไปยังห้องแชท LINE OA และกลุ่มงานที่เกี่ยวข้องแล้วครับ`;
+        statusBox.textContent = `เลื่อนคิวรหัส ${json.booking.bookingId} เป็นวันที่ ${json.booking.bookingDate} เวลา ${json.booking.timeSlot} เรียบร้อยแล้ว`;
         statusBox.classList.remove('hidden');
         closeReschedulePanel();
         await searchBookings();
@@ -1271,8 +1327,14 @@ async function downloadTicketAsImage() {
           statusBox.className = 'alert alert-error';
           statusBox.textContent = json.message || 'ยกเลิกคิวไม่สำเร็จ';
         } else {
+          await sendLiffText([
+            'ยกเลิกการจองคิวเรียบร้อยแล้ว',
+            'สำนักงานสรรพากรพื้นที่อุตรดิตถ์',
+            `รหัสคิว: ${bookingId}`
+          ]);
+
           statusBox.className = 'alert alert-info';
-          statusBox.textContent = `ยกเลิกคิวรหัส ${bookingId} และคืนโควตาเรียบร้อยแล้ว พร้อมแจ้งเตือนกลับไปยังห้องแชท LINE OA และกลุ่มงานที่เกี่ยวข้องแล้วครับ`;
+          statusBox.textContent = `ยกเลิกคิวรหัส ${bookingId} และคืนโควตาเรียบร้อยแล้ว`;
           closeReschedulePanel();
           await searchBookings();
         }
@@ -1285,6 +1347,20 @@ async function downloadTicketAsImage() {
     // =====================================================================
     // ตัวช่วยทั่วไป
     // =====================================================================
+    function closeLiffOrReset(delayMs = 0) {
+      setTimeout(() => {
+        try {
+          if (typeof liff !== 'undefined' && liff.isInClient()) {
+            liff.closeWindow();
+            return;
+          }
+        } catch (e) {
+          console.warn('closeWindow fallback:', e);
+        }
+        document.getElementById('ticketResultCard').classList.add('hidden');
+      }, delayMs);
+    }
+
     function getLocalTodayStr() {
       const now = new Date();
       const y = now.getFullYear();
