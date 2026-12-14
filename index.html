@@ -567,11 +567,11 @@
           </div>
         </div>
 
-        <button type="button" class="btn-primary" style="background: var(--accent);" onclick="downloadTicketAsImage()">
-          ดาวน์โหลดบัตรคิวเป็นรูปภาพ (.PNG)
-        </button>
-        <div id="downloadTip" class="alert alert-info hidden"></div>
-      </div>
+<button type="button" class="btn-primary" style="background: var(--accent);" onclick="downloadTicketAsImage()">
+  ดาวน์โหลดบัตรคิวเป็นรูปภาพ (.PNG)
+</button>
+<img id="ticketPreviewImg" class="hidden" style="width:100%; border-radius:12px; margin-top:10px; border:1px solid #d1d5db;" alt="รูปบัตรคิว" />
+<div id="downloadTip" class="alert alert-info hidden"></div>
     </section>
 
     <!-- ================================================================ -->
@@ -1011,6 +1011,42 @@
       }
     }
 
+async function sendBookingMessageViaLiff(b) {
+  if (typeof liff === 'undefined' || !liff.isInClient()) {
+    return;
+  }
+
+  const detailText = b.selectedTopics || b.customDetail || '-';
+  const lines = [
+    'ยืนยันการจองคิวสำเร็จ',
+    'สำนักงานสรรพากรพื้นที่อุตรดิตถ์',
+    `รหัสคิว: ${b.bookingId}`,
+    `วันที่นัด: ${b.bookingDate}`,
+    `ช่วงเวลา: ${b.timeSlot}`,
+    `ส่วนงาน: ${b.divisionName}`,
+    `หมวดบริการ: ${b.categoryName}`,
+    `เรื่อง/รายละเอียด: ${detailText}`,
+    `ผู้ติดต่อ: ${b.contactName} (${b.phoneNumber})`,
+    b.orgName ? `หน่วยงาน: ${b.orgName}` : null,
+    b.remark ? `หมายเหตุ: ${b.remark}` : null
+  ].filter(Boolean);
+
+  try {
+    await liff.sendMessages([
+      {
+        type: 'text',
+        text: lines.join('\n')
+      }
+    ]);
+  } catch (err) {
+    console.warn('liff.sendMessages error:', err);
+  }
+}
+
+// 2. เรียกใช้ในฟังก์ชัน submitBooking() ตอนที่ json.ok เป็น true
+renderTicketResult(json.booking);
+await sendBookingMessageViaLiff(json.booking);
+
     function renderTicketResult(b) {
       document.getElementById('resBookingId').textContent = b.bookingId;
       const rows = [
@@ -1037,32 +1073,39 @@
       card.scrollIntoView({ behavior: 'smooth' });
     }
 
-    async function downloadTicketAsImage() {
-      const target = document.getElementById('ticketCaptureArea');
-      const tip = document.getElementById('downloadTip');
-      setLoading(true);
+   // วางฟังก์ชันนี้ทับ downloadTicketAsImage() เดิมใน <script> ของ index.html
+async function downloadTicketAsImage() {
+  const target = document.getElementById('ticketCaptureArea');
+  const tip = document.getElementById('downloadTip');
+  const previewImg = document.getElementById('ticketPreviewImg');
+  setLoading(true);
 
-      try {
-        const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff' });
-        const dataUrl = canvas.toDataURL('image/png');
-        const bookingCode = document.getElementById('resBookingId').textContent || 'queue-ticket';
+  try {
+    const canvas = await html2canvas(target, { scale: 2, backgroundColor: '#ffffff' });
+    const dataUrl = canvas.toDataURL('image/png');
+    const bookingCode = document.getElementById('resBookingId').textContent || 'queue-ticket';
 
-        const link = document.createElement('a');
-        link.download = `${bookingCode}.png`;
-        link.href = dataUrl;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-
-        tip.textContent = 'หากเบราว์เซอร์ใน LINE ไม่ดาวน์โหลดอัตโนมัติ สามารถเปิดในเบราว์เซอร์ภายนอกหรือแคปหน้าจอบัตรคิวเก็บไว้ได้ครับ';
-        tip.classList.remove('hidden');
-      } catch (err) {
-        tip.textContent = 'ไม่สามารถสร้างรูปภาพอัตโนมัติได้ กรุณาแคปหน้าจอบัตรคิวเก็บไว้ครับ';
-        tip.classList.remove('hidden');
-      } finally {
-        setLoading(false);
-      }
+    if (previewImg) {
+      previewImg.src = dataUrl;
+      previewImg.classList.remove('hidden');
     }
+
+    const link = document.createElement('a');
+    link.download = `${bookingCode}.png`;
+    link.href = dataUrl;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    tip.textContent = 'สร้างรูปบัตรคิวแล้วครับ หากปุ่มดาวน์โหลดไม่ทำงานในแอป LINE สามารถ "กดค้างที่รูปบัตรคิวด้านล่าง" แล้วเลือกบันทึกรูปภาพลงเครื่องได้ทันที';
+    tip.classList.remove('hidden');
+  } catch (err) {
+    tip.textContent = 'ไม่สามารถสร้างรูปภาพอัตโนมัติได้ กรุณาแคปหน้าจอบัตรคิวเก็บไว้ครับ';
+    tip.classList.remove('hidden');
+  } finally {
+    setLoading(false);
+  }
+}
 
     // =====================================================================
     // โหมดที่ 2: ค้นหา / เลื่อนคิว / ยกเลิกคิว
