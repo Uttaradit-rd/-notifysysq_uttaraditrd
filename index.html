@@ -897,80 +897,105 @@
       }
     }
 /**
- * แปลงข้อความช่วงเวลา เช่น "09:00-10:00" หรือ "09:00 - 10:00"
- * คืนค่าเวลาเริ่มและเวลาสิ้นสุดเป็นนาทีนับจากเที่ยงคืน (0 - 1440)
+ * แปลงข้อความช่วงเวลา เช่น "09:00-10:00", "9:00 - 10:00", "09.30-10.30"
+ * คืนค่า { startMin, endMin } เป็นนาทีนับจาก 00:00 น.
  */
 function parseTimeSlotRange(label) {
-  const matches = String(label || '').match(/(\d{1,2})[:.](\d{2})/g);
+  const text = String(label || '').trim();
+  // จับคู่ ชั่วโมง:นาที หรือ ชั่วโมง.นาที เช่น 09:00, 9:30, 13.00
+  const matches = text.match(/\b(\d{1,2})[:.](\d{2})\b/g);
   if (!matches || matches.length === 0) return null;
 
   const toMinutes = (hm) => {
     const parts = hm.split(/[:.]/);
-    return Number(parts[0]) * 60 + Number(parts[1]);
+    const h = Number(parts[0]);
+    const m = Number(parts[1]);
+    if (Number.isNaN(h) || Number.isNaN(m) || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return h * 60 + m;
   };
 
   const startMin = toMinutes(matches[0]);
-  const endMin = matches.length >= 2 ? toMinutes(matches[1]) : startMin + 60;
+  if (startMin === null) return null;
+
+  let endMin = startMin + 60;
+  if (matches.length >= 2) {
+    const parsedEnd = toMinutes(matches[1]);
+    if (parsedEnd !== null) endMin = parsedEnd;
+  }
+
   return { startMin, endMin };
 }
 
 /**
- * ตรวจว่าช่วงเวลาของวันที่ระบุ "ผ่านไปแล้ว" หรือไม่
- * - ถ้าเป็นวันที่เลือกตรงกับวันนี้ (targetDate === today):
- *   เทียบกับเวลาปัจจุบัน (หรือจะบล็อกตั้งแต่เวลาเริ่มช่วงเวลาผ่านไปแล้ว เช่น nowMin >= startMin)
+ * ตรวจสอบว่าช่วงเวลาของวันที่ระบุ "ผ่านไปแล้ว" หรือไม่ (คิดละเอียดถึงระดับนาที)
+ * - ถ้าเลยเวลาเริ่มของช่วงเวลานั้นไปแล้ว (nowMin >= range.startMin) จะถือว่าผ่านไปแล้ว
+ * - หากต้องการให้จองช่วงที่กำลังดำเนินอยู่ได้ ให้เปลี่ยนเป็น: nowMin >= range.endMin
  */
 function isSlotPassedForDate(slot, targetDate) {
   if (slot && slot.isPastTime) return true;
 
   const today = state.todayStr || getLocalTodayStr();
-  if (!targetDate || targetDate !== today) {
-    return false;
-  }
+  const chosenDate = String(targetDate || state.bookingDate || today).slice(0, 10);
 
-  const range = parseTimeSlotRange(slot && slot.label);
-  if (!range) return false;
+  // ถ้าย้อนหลังกว่าวันปัจจุบัน ให้ถือว่าผ่านไปแล้วทั้งหมด
+  if (chosenDate < today) return true;
+
+  // ถ้าไม่ใช่วันนี้ (เป็นวันในอนาคต) ไม่ต้องบล็อกตามเวลาปัจจุบัน
+  if (chosenDate !== today) return false;
+
+  const range = parseTimeSlotRange(slot && (slot.label || slot.timeSlot || slot.slot));
+  if (!range) {
+    // หากอ่านตัวเลขชั่วโมง:นาทีจาก label ไม่ได้ในวันปัจจุบัน ให้บล็อกไว้ก่อนเพื่อความปลอดภัย
+    return true;
+  }
 
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
 
-  // หากเวลาปัจจุบันเลยเวลาเริ่มของช่วงเวลานั้นไปแล้ว (หรือเลยเวลาสิ้นสุดช่วงเวลาไปแล้ว) ให้ถือว่าผ่านไปแล้ว
-  // ใช้ range.endMin หากอนุญาตให้จองช่วงที่กำลังดำเนินอยู่ หรือใช้ range.startMin หากห้ามจองช่วงที่เริ่มไปแล้ว
-  return nowMin >= range.endMin;
+  // บล็อกช่วงเวลาและนาทีที่ผ่านไปแล้ว (เปลี่ยนเป็น range.endMin หากให้จองช่วงที่กำลังเดินอยู่ได้)
+  return nowMin >= range.startMin;
 }
 
-    
 function renderSlotButtons(container, slots, onPick, targetDate = '') {
   container.innerHTML = '';
   const effectiveDate = targetDate || state.bookingDate || state.todayStr || getLocalTodayStr();
 
   (slots || []).forEach(slot => {
     const passedTime = isSlotPassedForDate(slot, effectiveDate);
-    const isDisabled = !slot.selectable || passedTime || slot.remaining <= 0;
+    const quotaNum = Number(slot.quota ?? 0);
+    const remainingNum = Number(slot.remaining ?? 0);
+    const selectableFlag = slot.selectable === undefined ? true : Boolean(slot.selectable);
+
+    const isDisabled = !selectableFlag || passedTime || quotaNum <= 0 || remainingNum <= 0;
 
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'slot-btn' + (isDisabled ? ' disabled-slot' : '');
     btn.disabled = isDisabled;
 
-    let metaText = `ว่าง ${slot.remaining}/${slot.quota} คิว`;
+    let metaText = `ว่าง ${remainingNum}/${quotaNum} คิว`;
     if (passedTime) {
       metaText = 'เลยเวลาแล้ว';
-    } else if (slot.quota <= 0 || slot.remaining <= 0) {
+    } else if (quotaNum <= 0 || remainingNum <= 0) {
       metaText = 'คิวเต็ม / ไม่เปิดรับ';
     }
 
-    btn.innerHTML = `<span class="slot-time">${escapeHtml(slot.label)}</span><span class="slot-meta">${escapeHtml(metaText)}</span>`;
+    const labelText = slot.label || slot.timeSlot || slot.slot || '-';
+    btn.innerHTML = `<span class="slot-time">${escapeHtml(labelText)}</span><span class="slot-meta">${escapeHtml(metaText)}</span>`;
 
     if (!isDisabled) {
       btn.onclick = () => {
         container.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
         btn.classList.add('selected');
-        onPick(slot.label);
+        onPick(labelText);
       };
     }
     container.appendChild(btn);
   });
 }
+    
     // =====================================================================
     // ยืนยันการจองคิว + แสดงบัตรคิว + ส่งข้อความผ่าน LIFF + ดาวน์โหลดรูป
     // =====================================================================
