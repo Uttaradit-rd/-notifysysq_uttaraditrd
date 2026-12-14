@@ -653,24 +653,56 @@
       await loadInitialData();
     });
 
+function getUrlModeParam() {
+  // 1. เช็ก query string ปกติ เช่น ?mode=manage
+  const directParams = new URLSearchParams(window.location.search);
+  let mode = directParams.get('mode');
+  if (mode) return mode;
+
+  // 2. เช็กกรณี LINE LIFF ใส่ path/query มาใน liff.state เช่น ?liff.state=%2F%3Fmode%3Dmanage
+  const liffState = directParams.get('liff.state');
+  if (liffState) {
+    try {
+      const cleanState = liffState.startsWith('?') ? liffState : liffState.replace(/^[^?]*\?/, '?');
+      const stateParams = new URLSearchParams(cleanState);
+      if (stateParams.get('mode')) return stateParams.get('mode');
+    } catch (e) {}
+  }
+
+  // 3. เช็กกรณีมีพารามิเตอร์ต่อท้าย hash (#mode=manage)
+  if (window.location.hash && window.location.hash.includes('mode=')) {
+    const hashQuery = window.location.hash.replace(/^#\/?/, '').replace(/^\?/, '');
+    const hashParams = new URLSearchParams(hashQuery);
+    if (hashParams.get('mode')) return hashParams.get('mode');
+  }
+
+  return '';
+}
+
 function initUrlMode() {
-  const params = new URLSearchParams(window.location.search);
-  const mode = params.get('mode');
+  const mode = getUrlModeParam();
   if (mode === 'manage' || mode === 'cancel') {
-    switchMode('manage');
+    switchMode('manage', true); // true = ซ่อนแท็บสลับโหมด เพื่อให้อยู่หน้าเลื่อน/ยกเลิกการจองโดยเฉพาะ
   } else {
-    switchMode('book');
+    switchMode('book', false);
+  }
+}
+
+function switchMode(mode, hideTabsWhenManage = false) {
+  const isBook = mode === 'book';
+  const tabsEl = document.querySelector('.mode-tabs');
+
+  document.getElementById('bookSection').classList.toggle('hidden', !isBook);
+  document.getElementById('manageSection').classList.toggle('hidden', isBook);
+  document.getElementById('tabBook').classList.toggle('active', isBook);
+  document.getElementById('tabManage').classList.toggle('active', !isBook);
+
+  // ซ่อนแท็บสลับเมื่อเข้ามาในโหมด manage แบบบังคับหน้าเลื่อน/ยกเลิกการจอง
+  if (tabsEl) {
+    tabsEl.classList.toggle('hidden', !isBook && hideTabsWhenManage);
   }
 }
     
-    function switchMode(mode) {
-      const isBook = mode === 'book';
-      document.getElementById('bookSection').classList.toggle('hidden', !isBook);
-      document.getElementById('manageSection').classList.toggle('hidden', isBook);
-      document.getElementById('tabBook').classList.toggle('active', isBook);
-      document.getElementById('tabManage').classList.toggle('active', !isBook);
-    }
-
     async function initLiffSafe() {
       if (!LIFF_ID || LIFF_ID.startsWith('PUT_') || typeof liff === 'undefined') return;
       try {
