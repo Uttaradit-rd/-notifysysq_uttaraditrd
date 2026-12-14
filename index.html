@@ -935,7 +935,7 @@ function isSlotPassedForDate(slot, targetDate) {
 
   // หากเวลาปัจจุบันเลยเวลาเริ่มของช่วงเวลานั้นไปแล้ว (หรือเลยเวลาสิ้นสุดช่วงเวลาไปแล้ว) ให้ถือว่าผ่านไปแล้ว
   // ใช้ range.endMin หากอนุญาตให้จองช่วงที่กำลังดำเนินอยู่ หรือใช้ range.startMin หากห้ามจองช่วงที่เริ่มไปแล้ว
-  return nowMin >= range.startMin;
+  return nowMin >= range.endMin;
 }
 
     
