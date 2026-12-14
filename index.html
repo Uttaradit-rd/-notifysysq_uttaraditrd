@@ -653,13 +653,16 @@
       await loadInitialData();
     });
 
-    function initUrlMode() {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('mode') === 'manage') {
-        switchMode('manage');
-      }
-    }
-
+function initUrlMode() {
+  const params = new URLSearchParams(window.location.search);
+  const mode = params.get('mode');
+  if (mode === 'manage' || mode === 'cancel') {
+    switchMode('manage');
+  } else {
+    switchMode('book');
+  }
+}
+    
     function switchMode(mode) {
       const isBook = mode === 'book';
       document.getElementById('bookSection').classList.toggle('hidden', !isBook);
@@ -1237,28 +1240,23 @@ function renderSlotButtons(container, slots, onPick, targetDate = '') {
         }
 
         area.innerHTML = list.map(item => `
-          <div class="booking-item">
-            <div><strong>รหัสคิว:</strong> ${escapeHtml(item.bookingId)}</div>
-            <div><strong>หมวดบริการ:</strong> ${escapeHtml(item.categoryName)}</div>
-            <div><strong>วัน – เวลาเดิม:</strong> ${escapeHtml(item.bookingDate)} | ${escapeHtml(item.timeSlot)}</div>
-            <div><strong>ผู้ติดต่อ:</strong> ${escapeHtml(item.contactName)} (${escapeHtml(item.phoneNumber)})</div>
-            <div class="booking-actions">
-              <button type="button" class="btn-secondary" onclick='openReschedule(${JSON.stringify(item)})'>
-                เลื่อนคิว
-              </button>
-              <button type="button" class="btn-danger" onclick="confirmCancel('${escapeHtml(item.bookingId)}')">
-                ยกเลิกคิว
-              </button>
-            </div>
-          </div>
-        `).join('');
-      } catch (err) {
-        area.innerHTML = `<div class="alert alert-error">ค้นหาไม่สำเร็จ: ${escapeHtml(err.message)}</div>`;
-      } finally {
-        setLoading(false);
-      }
-    }
+  <div class="booking-item">
+    <div><strong>รหัสคิว:</strong> ${escapeHtml(item.bookingId)}</div>
+    <div><strong>หมวดบริการ:</strong> ${escapeHtml(item.categoryName)}</div>
+    <div><strong>วัน – เวลาเดิม:</strong> ${escapeHtml(item.bookingDate)} | ${escapeHtml(item.timeSlot)}</div>
+    <div><strong>ผู้ติดต่อ:</strong> ${escapeHtml(item.contactName)} (${escapeHtml(item.phoneNumber)})</div>
+    <div class="booking-actions">
+      <button type="button" class="btn-secondary" onclick='openReschedule(${JSON.stringify(item)})'>
+        เลื่อนคิว
+      </button>
+      <button type="button" class="btn-danger" onclick="confirmCancel('${escapeHtml(item.bookingId)}')">
+        ยกเลิกคิว
+      </button>
+    </div>
+  </div>
+`).join('');
 
+        
     function openReschedule(item) {
       state.managingBooking = item;
       state.rescheduleDate = state.todayStr || getLocalTodayStr();
