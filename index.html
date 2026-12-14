@@ -896,36 +896,81 @@
         setLoading(false);
       }
     }
+/**
+ * แปลงข้อความช่วงเวลา เช่น "09:00-10:00" หรือ "09:00 - 10:00"
+ * คืนค่าเวลาเริ่มและเวลาสิ้นสุดเป็นนาทีนับจากเที่ยงคืน (0 - 1440)
+ */
+function parseTimeSlotRange(label) {
+  const matches = String(label || '').match(/(\d{1,2})[:.](\d{2})/g);
+  if (!matches || matches.length === 0) return null;
 
-    function renderSlotButtons(container, slots, onPick) {
-      container.innerHTML = '';
-      (slots || []).forEach(slot => {
-        const isDisabled = !slot.selectable || slot.isPastTime || slot.remaining <= 0;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'slot-btn' + (isDisabled ? ' disabled-slot' : '');
-        btn.disabled = isDisabled;
+  const toMinutes = (hm) => {
+    const parts = hm.split(/[:.]/);
+    return Number(parts[0]) * 60 + Number(parts[1]);
+  };
 
-        let metaText = `ว่าง ${slot.remaining}/${slot.quota} คิว`;
-        if (slot.isPastTime) {
-          metaText = 'เลยเวลาแล้ว';
-        } else if (slot.quota <= 0 || slot.remaining <= 0) {
-          metaText = 'คิวเต็ม / ไม่เปิดรับ';
-        }
+  const startMin = toMinutes(matches[0]);
+  const endMin = matches.length >= 2 ? toMinutes(matches[1]) : startMin + 60;
+  return { startMin, endMin };
+}
 
-        btn.innerHTML = `<span class="slot-time">${escapeHtml(slot.label)}</span><span class="slot-meta">${escapeHtml(metaText)}</span>`;
+/**
+ * ตรวจว่าช่วงเวลาของวันที่ระบุ "ผ่านไปแล้ว" หรือไม่
+ * - ถ้าเป็นวันที่เลือกตรงกับวันนี้ (targetDate === today):
+ *   เทียบกับเวลาปัจจุบัน (หรือจะบล็อกตั้งแต่เวลาเริ่มช่วงเวลาผ่านไปแล้ว เช่น nowMin >= startMin)
+ */
+function isSlotPassedForDate(slot, targetDate) {
+  if (slot && slot.isPastTime) return true;
 
-        if (!isDisabled) {
-          btn.onclick = () => {
-            container.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
-            btn.classList.add('selected');
-            onPick(slot.label);
-          };
-        }
-        container.appendChild(btn);
-      });
+  const today = state.todayStr || getLocalTodayStr();
+  if (!targetDate || targetDate !== today) {
+    return false;
+  }
+
+  const range = parseTimeSlotRange(slot && slot.label);
+  if (!range) return false;
+
+  const now = new Date();
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+
+  // หากเวลาปัจจุบันเลยเวลาเริ่มของช่วงเวลานั้นไปแล้ว (หรือเลยเวลาสิ้นสุดช่วงเวลาไปแล้ว) ให้ถือว่าผ่านไปแล้ว
+  // ใช้ range.endMin หากอนุญาตให้จองช่วงที่กำลังดำเนินอยู่ หรือใช้ range.startMin หากห้ามจองช่วงที่เริ่มไปแล้ว
+  return nowMin >= range.startMin;
+}
+
+    
+function renderSlotButtons(container, slots, onPick, targetDate = '') {
+  container.innerHTML = '';
+  const effectiveDate = targetDate || state.bookingDate || state.todayStr || getLocalTodayStr();
+
+  (slots || []).forEach(slot => {
+    const passedTime = isSlotPassedForDate(slot, effectiveDate);
+    const isDisabled = !slot.selectable || passedTime || slot.remaining <= 0;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'slot-btn' + (isDisabled ? ' disabled-slot' : '');
+    btn.disabled = isDisabled;
+
+    let metaText = `ว่าง ${slot.remaining}/${slot.quota} คิว`;
+    if (passedTime) {
+      metaText = 'เลยเวลาแล้ว';
+    } else if (slot.quota <= 0 || slot.remaining <= 0) {
+      metaText = 'คิวเต็ม / ไม่เปิดรับ';
     }
 
+    btn.innerHTML = `<span class="slot-time">${escapeHtml(slot.label)}</span><span class="slot-meta">${escapeHtml(metaText)}</span>`;
+
+    if (!isDisabled) {
+      btn.onclick = () => {
+        container.querySelectorAll('.slot-btn').forEach(b => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        onPick(slot.label);
+      };
+    }
+    container.appendChild(btn);
+  });
+}
     // =====================================================================
     // ยืนยันการจองคิว + แสดงบัตรคิว + ส่งข้อความผ่าน LIFF + ดาวน์โหลดรูป
     // =====================================================================
